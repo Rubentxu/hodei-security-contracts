@@ -23,6 +23,6 @@ Los tests recorren `vectors.json`: parseo, canonicalización, rechazos, límites
 
 ## Estado
 
-- `hodei-hrn` 0.2.1 es la referencia del contrato. La consolidación de la API publicada y la publicación en crates.io corresponden a HSP-2/HSP-3.
+- `hodei-hrn` 0.2.1 es la versión publicada de referencia. La 0.2.2 (adaptador histórico explícito de HSP-566) está preparada y verificada con `cargo publish --dry-run`; pendiente de publicación efectiva.
 - Los datos persistidos no se reescriben: los alias y la ambigüedad se resuelven con adapters y decisiones explícitas.
 - Este repositorio no contiene servicios, persistencia ni evaluación de políticas.
