@@ -2,9 +2,12 @@
 # Selection by change (HSP-569 AC#6): run only the consumers a change
 # affects. A contract change runs the shared collection in core and
 # embedded; a local change runs only its own package tests and never
-# demands the full provider matrix. grpc and web-oidc have no adapter
-# on hodei-authz origin/main yet, so selecting them reports NOT_RUN
-# bloqueado (exit 2) instead of pretending to execute.
+# demands the full provider matrix. grpc executes the representative
+# subset over a simulated Cedar-backed transport against
+# RemoteAuthorizationPort (--features hvp over defaults; the real
+# HVP/tonic transport stays NOT_RUN). web-oidc has no authn fixture
+# yet, so selecting it reports NOT_RUN bloqueado (exit 2) instead of
+# pretending to execute.
 #
 # Usage:
 #   scripts/run-shared-contracts.sh --profile core|embedded|grpc|web-oidc
@@ -46,9 +49,9 @@ case "$mode" in
         run_in_authz cargo test -p hodei-authz --test contract_cases
         ;;
       grpc)
-        echo "NOT_RUN bloqueado: the grpc profile has no remote adapter on hodei-authz origin/main."
-        echo "Unlock: merge HSP-568 (effective.rs/remote.rs), then run the representative subset plus transport/* cases."
-        exit 2
+        # Representative subset + transport/* failures over the simulated
+        # transport (local+hvp). Real HVP/tonic transport: NOT_RUN.
+        run_in_authz cargo test -p hodei-authz --features hvp --test contract_cases
         ;;
       web-oidc)
         echo "NOT_RUN bloqueado: the web-oidc profile needs the hodei-authn provider fixture and one reference IdP."
