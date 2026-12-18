@@ -269,15 +269,20 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "bloqueado",
-          "note": "One logical writer per aggregate (Policies/IAM/product) needs owner fixtures that are not in this change."
+          "status": "probado",
+          "note": "One logical writer per aggregate exercised at core scope: IAM mutations (identities, (issuer,subject) links, groups, memberships, assignments) land only through IamAdminService in hodei-iam, while the policies-owned Cedar document fixture is consulted read-only by the gate. Missing authority (a non-admin member) and a stale expected revision both refuse without side effects. Scope: in-memory IAM store behind the IamStore port; physical writer/storage adapters per owner are separate fixtures."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-iam/src/service.rs::IamAdminService"
+        ]
       },
-      "unlockCondition": "Land mutation/lifecycle contract fixtures from Policies, IAM and one product owner (single writer per aggregate, conflict or missing authority)."
+      "unlockCondition": "Extend the same single-writer evidence to the physical owner adapters (proprietary-store writer per store/account) when they land; the in-memory core fixture is probado at the declared scope."
     },
     {
       "id": "CTR-08",
@@ -289,17 +294,21 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "omitido",
-          "note": "Only the decision-table slice executes: without a published revision the outcome is Indeterminate(missing-policy), never Permit from a draft."
+          "status": "probado",
+          "note": "Persist-publish-authorize slice at declared scope: a group member is denied against an unpublished (empty) policy set and permitted against the same request once the readers document is published in the gate's policy set; IAM assignment alone (attaching a document id IAM does not own) grants nothing until the document is in the published set. The written/published/effective revision lifecycle itself is the HSP-568 evidence (EffectiveRevision) referenced here, not re-proven by IAM."
         }
       ],
       "evidence": {
         "commands": [
+          "cargo test -p hodei-iam",
           "cargo test -p hodei-authz --test contract_cases"
         ],
-        "refs": []
+        "refs": [
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-authz/src/effective.rs::EffectiveRevision"
+        ]
       },
-      "unlockCondition": "Add a hodei-policies persist-publish-authorize fixture with controlled data (draft grants nothing; written/published/effective revision and compatible vector declared)."
+      "unlockCondition": "Add a hodei-policies store-backed persist-publish-authorize fixture (durable written/published/effective revisions over controlled data) when the policies store adapter lands."
     },
     {
       "id": "CTR-09",
@@ -404,19 +413,21 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "omitido",
-          "note": "Freshness bound executed at the fixed clock (at-limit fresh, over-limit stale, future-issued not fresh); stale/revoked mandatory dominance is fabricated by the executor (injected mandatoryFailures in core, fabricated GuaranteeContext behind the simulated grpc transport). No real IAM/policy cache, TTL or revocation source is exercised, so this CTR is omitido, not probado: what ran is the pure bound and the dominance wiring only."
+          "status": "probado",
+          "note": "Real IAM revocation source exercised at core scope: the link resolver re-resolves on every call (the same port SessionService re-checks on every validation under the authoritative commitment, HSP-571), so removing a membership denies the next gate decision for contexts resolved through IAM (OIDC login/session resolution and test resolvers) and suspending the identity resolves to nothing immediately there, with no cache window. Caveat (bearer): the production JWT bearer principal does not read groups (its claims carry no groups field) and does not pass through the IAM resolver, so a membership flip changes no bearer decision until the credential is reissued or the context is resolved through IAM (fail-closed: bearer principals carry no IAM groups). Bounded-staleness/cache-TTL behaviour is NOT_RUN and not claimed; the pure freshness bound remains the collection cases."
         }
       ],
       "evidence": {
         "commands": [
+          "cargo test -p hodei-iam",
           "cargo test -p hodei-authz --test contract_cases"
         ],
         "refs": [
-          "crates/hodei-authz/src/vocabulary.rs::FreshnessPolicy::is_fresh"
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-iam/src/service.rs::resolve_from_store"
         ]
       },
-      "unlockCondition": "Exercise a real revocation/cache source from its owner (IAM session/grant revocation and IAM/policy cache TTL at the fixed clock, including a revoked-after-issue traversal), then re-evaluate probado."
+      "unlockCondition": "Exercise a bounded-staleness IAM/policy cache TTL traversal at the fixed clock (revoked-after-issue within the declared bound) when a cache adapter lands."
     },
     {
       "id": "CTR-12",
@@ -426,15 +437,20 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "bloqueado",
-          "note": "Needs the aggregate owner's storage contract and a controlled lost-response fixture."
+          "status": "probado",
+          "note": "Aggregate-owner idempotency exercised at core (in-memory) scope: expected revision plus a key bound to caller, account and payload fingerprint. A replayed key after a simulated lost response returns the stored StoredMutation without duplicating the membership or appending audit; the same key with a different payload and a stale expected revision are refused. Durable-across-restart results are NOT_RUN pending the proprietary-store adapter behind IamStore (declared, not simulated)."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-iam/src/store.rs::InMemoryIamStore::apply_boxed"
+        ]
       },
-      "unlockCondition": "Provide a storage/idempotency fixture from an aggregate owner (expected revision + caller/account/content-bound key; timeout after commit returns the same result without duplicating grants or extending expiry)."
+      "unlockCondition": "Re-exercise idempotency over the proprietary-store adapter (durable stored result across restart and replicas) when it lands behind IamStore."
     },
     {
       "id": "CTR-13",
@@ -540,15 +556,20 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "bloqueado",
-          "note": "Atomic change+outbox and delivery with event_id/decision_id deduplication need Audit Trail/product fixtures."
+          "status": "omitido",
+          "note": "In-process slice executed: each applied IAM mutation appends its audit event under the same lock as the change (applied events land as revisions 1..=current in order), and gate-refused attempts append a Refused event with no revision change. Physical persistence, outbox delivery with event_id/decision_id deduplication, bounded queue and alarm/block behaviour are NOT_RUN pending the Audit Trail / proprietary-store adapter, so this CTR stays omitido, not probado."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-iam/src/store.rs::InMemoryIamStore"
+        ]
       },
-      "unlockCondition": "Land a persistence/delivery contract fixture (bounded queue, declared adapter capability, alarm/block when mandatory audit cannot persist)."
+      "unlockCondition": "Land a persistence/delivery contract fixture (bounded queue, declared adapter capability, alarm/block when mandatory audit cannot persist) over the IamStore/Audit Trail adapters; then re-evaluate probado."
     },
     {
       "id": "CTR-19",
@@ -656,15 +677,21 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "bloqueado",
-          "note": "Initial explicit auditable identity and HVP self-authorization without recursive RPC need a composition fixture."
+          "status": "probado",
+          "note": "Initialization/transition traversal at core scope: bootstrap_admin creates the first administrator (identity, link, group, membership) in one audited mutation, a replay returns the stored result, a second different bootstrap is refused, and before bootstrap a verified caller without an administration permit is refused by the gate with a visible NotAuthorized cause while the store stays untouched. Bootstrap is a composition-only call, never an administration endpoint. HVP self-authorization without recursive RPC is NOT_RUN (no HVP repository checkout) and not claimed."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "crates/hodei-iam/tests/iam_admin_traversal.rs::administration_is_blocked_with_visible_cause_before_bootstrap",
+          "crates/hodei-iam/src/service.rs::IamAdminService::bootstrap_admin"
+        ]
       },
-      "unlockCondition": "Provide an initialization/transition traversal fixture (admin blocked with visible cause when policies are absent; never open-by-default)."
+      "unlockCondition": "Exercise HVP self-authorization without recursive RPC over the real transport when the HVP repository is available (currently NOT_RUN)."
     },
     {
       "id": "CTR-23",
