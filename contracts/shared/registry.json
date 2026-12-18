@@ -414,7 +414,7 @@
         {
           "profile": "core",
           "status": "probado",
-          "note": "Real IAM revocation source exercised at core scope: the link resolver re-resolves on every call (the same port SessionService re-checks on every validation under the authoritative commitment, HSP-571), so removing a membership denies the next gate decision and suspending the identity resolves to nothing immediately, with no cache window. Bounded-staleness/cache-TTL behaviour is NOT_RUN and not claimed; the pure freshness bound remains the collection cases."
+          "note": "Real IAM revocation source exercised at core scope: the link resolver re-resolves on every call (the same port SessionService re-checks on every validation under the authoritative commitment, HSP-571), so removing a membership denies the next gate decision for contexts resolved through IAM (OIDC login/session resolution and test resolvers) and suspending the identity resolves to nothing immediately there, with no cache window. Caveat (bearer): the production JWT bearer principal does not read groups (its claims carry no groups field) and does not pass through the IAM resolver, so a membership flip changes no bearer decision until the credential is reissued or the context is resolved through IAM (fail-closed: bearer principals carry no IAM groups). Bounded-staleness/cache-TTL behaviour is NOT_RUN and not claimed; the pure freshness bound remains the collection cases."
         }
       ],
       "evidence": {
