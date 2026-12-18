@@ -414,7 +414,7 @@
         {
           "profile": "core",
           "status": "probado",
-          "note": "Real IAM revocation source exercised at core scope: the link resolver re-resolves on every call (the same port SessionService re-checks on every validation under the authoritative commitment, HSP-571), so removing a membership denies the next gate decision for contexts resolved through IAM (OIDC login/session resolution and test resolvers) and suspending the identity resolves to nothing immediately there, with no cache window. Caveat (bearer): the production JWT bearer principal does not read groups (its claims carry no groups field) and does not pass through the IAM resolver, so a membership flip changes no bearer decision until the credential is reissued or the context is resolved through IAM (fail-closed: bearer principals carry no IAM groups). Bounded-staleness/cache-TTL behaviour is NOT_RUN and not claimed; the pure freshness bound remains the collection cases."
+          "note": "Real IAM revocation source exercised at core scope: the link resolver re-resolves on every call (the same port SessionService re-checks on every validation under the authoritative commitment, HSP-571), so removing a membership denies the next gate decision for contexts resolved through IAM (OIDC login/session resolution and test resolvers) and suspending the identity resolves to nothing immediately there, with no cache window. Caveat (bearer): the production JWT bearer principal does not read groups (its claims carry no groups field) and does not pass through the IAM resolver, so a membership flip changes no bearer decision until the credential is reissued or the context is resolved through IAM (fail-closed: bearer principals carry no IAM groups). Bounded-staleness/cache-TTL behaviour is NOT_RUN and not claimed; the pure freshness bound remains the collection cases. RoleSession slice (HSP-573): bounded freshness is honoured exactly for temporary grants — within the declared bound validation relies on the snapshot taken at issuance/last re-check, after the bound it re-checks current IAM facts; under the authoritative profile assignment withdrawal, origin deactivation and role deactivation deny at the next validation, while explicit revocation and expiry deny immediately under every profile (no invented window)."
         }
       ],
       "evidence": {
@@ -424,7 +424,9 @@
         ],
         "refs": [
           "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
-          "crates/hodei-iam/src/service.rs::resolve_from_store"
+          "crates/hodei-iam/src/service.rs::resolve_from_store",
+          "crates/hodei-iam/tests/role_session_traversal.rs::assume_bounded_operate_expire_withdraw_deny_on_the_real_gate",
+          "crates/hodei-iam/src/roles.rs::IamAdminService::validate_role_session"
         ]
       },
       "unlockCondition": "Exercise a bounded-staleness IAM/policy cache TTL traversal at the fixed clock (revoked-after-issue within the declared bound) when a cache adapter lands."
@@ -438,7 +440,7 @@
         {
           "profile": "core",
           "status": "probado",
-          "note": "Aggregate-owner idempotency exercised at core (in-memory) scope: expected revision plus a key bound to caller, account and payload fingerprint. A replayed key after a simulated lost response returns the stored StoredMutation without duplicating the membership or appending audit; the same key with a different payload and a stale expected revision are refused. Durable-across-restart results are NOT_RUN pending the proprietary-store adapter behind IamStore (declared, not simulated)."
+          "note": "Aggregate-owner idempotency exercised at core (in-memory) scope: expected revision plus a key bound to caller, account and payload fingerprint. A replayed key after a simulated lost response returns the stored StoredMutation without duplicating the membership or appending audit; the same key with a different payload and a stale expected revision are refused. Durable-across-restart results are NOT_RUN pending the proprietary-store adapter behind IamStore (declared, not simulated). RoleSession issuance follows the same ledger (HSP-573): replaying an assumption key returns the stored session with the same id and expiry — no second session, no extended validity, no new audit event — and reusing the key with a different payload is refused."
         }
       ],
       "evidence": {
@@ -447,7 +449,9 @@
         ],
         "refs": [
           "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
-          "crates/hodei-iam/src/store.rs::InMemoryIamStore::apply_boxed"
+          "crates/hodei-iam/src/store.rs::InMemoryIamStore::apply_boxed",
+          "crates/hodei-iam/tests/role_session_traversal.rs::assume_bounded_operate_expire_withdraw_deny_on_the_real_gate",
+          "crates/hodei-iam/src/roles.rs::IamAdminService::assume_role"
         ]
       },
       "unlockCondition": "Re-exercise idempotency over the proprietary-store adapter (durable stored result across restart and replicas) when it lands behind IamStore."
@@ -459,16 +463,23 @@
       "cases": [],
       "profiles": [
         {
-          "profile": "web-oidc",
-          "status": "bloqueado",
-          "note": "Authn owns login, IAM the temporary grant; neither fixture is in scope. Controlled-clock lifecycle cannot run without them."
+          "profile": "core",
+          "status": "probado",
+          "note": "Authn owns login (HSP-571 LoginSession lifecycle), IAM owns the temporary grant (HSP-573): define -> assign -> assume -> bounded operate -> expire/revoke exercised at core scope over the real Cedar gate with caller-supplied controlled instants and a fixed-clock authenticator fixture. The assumption conserves actor, verified origin, external identity, login-session evidence reference and effective role; the session is valid until its expiry instant and revocable independently. Scope: in-memory IAM store behind the IamStore port; the collection fixed-clock harness and the web-oidc issuance adapter (authn credential port) are pending, see unlockCondition."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-authn",
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-iam/tests/role_session_traversal.rs::assume_bounded_operate_expire_withdraw_deny_on_the_real_gate",
+          "crates/hodei-iam/src/roles.rs::IamAdminService::assume_role",
+          "crates/hodei-iam/src/roles.rs::RoleSessionAuthenticator"
+        ]
       },
-      "unlockCondition": "Land authn LoginSession and IAM RoleSession lifecycle fixtures driven by the collection fixed clock (bounded revocable grant; evidence and effective principal preserved)."
+      "unlockCondition": "Re-exercise over the collection fixed-clock harness and an authn credential-issuance adapter for the web-oidc profile when they land; the core lifecycle is probado at the declared scope."
     },
     {
       "id": "CTR-14",
@@ -478,15 +489,23 @@
       "profiles": [
         {
           "profile": "core",
-          "status": "bloqueado",
-          "note": "Boundary-only-reduces composition is partially expressed by the mandatory-guarantee table (CTR-10), but assume/assign/use-role are distinct IAM/Authz authorizations with no wiring fixture here."
+          "status": "probado",
+          "note": "Shared composition exercised at core scope (HSP-573): define, assign, assume and use are distinct gate authorizations (iam/DefineRole, iam/AssignRole, iam/AssumeRole, and use through BoundedAuthorizer over the session's effective boundary). Denying any one denies independently: untrusted principal or origin refuses assumption, a trusted principal without an AssumeRole permit is gate-refused and audited, and the effective boundary is always role ceiling intersected with the requested boundary, so no policy or request can widen it (pure intersection table in hodei-authz). The same assumption and bounded decision run through the simulated remote transport (HSP-569 pattern); the real HVP transport is NOT_RUN. PassRole remains NOT_RUN (PROP-I-09 is a separate task); this slice covers trust, boundaries and the assume/assign/use distinction only."
         }
       ],
       "evidence": {
-        "commands": [],
-        "refs": []
+        "commands": [
+          "cargo test -p hodei-authz --test boundary_contract",
+          "cargo test -p hodei-iam"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/boundary_contract.rs::intersection_can_only_reduce_never_widen",
+          "crates/hodei-authz/src/boundary.rs::AuthorityBoundary::intersect",
+          "crates/hodei-iam/tests/role_session_traversal.rs::remote_port_carries_the_same_assumption_and_bounded_decision",
+          "crates/hodei-iam/src/roles.rs::IamAdminService::assume_role"
+        ]
       },
-      "unlockCondition": "Add a shared-composition wiring fixture from one consumer (tables plus wiring: denying any of assume, assign or use role denies or indeterminates as appropriate)."
+      "unlockCondition": "Exercise PassRole (PROP-I-09) and the same composition over the real HVP transport when they land; trust, boundaries and assume/assign/use are probado at core scope."
     },
     {
       "id": "CTR-15",
