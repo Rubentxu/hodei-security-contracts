@@ -1,0 +1,898 @@
+{
+  "schemaVersion": 1,
+  "kind": "hodei-contract-registry",
+  "sourceCsv": "HODEI-CONTRATOS-2026-12-18.csv inside hodei-base-reutilizable-2026-12-18.zip (criteria proposed, not executions)",
+  "task": "HSP-569 [PROP-I-04] Contratos compartidos y pruebas con presupuesto",
+  "statusSemantics": {
+    "probado": "Executable evidence (collection cases or the executed references in evidence) ran green for every profile this contract requires, at the scope declared in the profile note. Where coverage is partial (for example the grpc representative subset over a simulated transport, with the real HVP NOT_RUN), the note states that scope and the residual unlock literally; partial coverage is never presented as full execution.",
+    "omitido": "A slice executed (for example a simulated-transport subset or executor-fabricated guarantee failures) but execution is intentionally incomplete; the note states what ran, what was simulated or fabricated, and unlockCondition states the exact remainder.",
+    "fallido": "Executed and failing. Used only for pre-existing failures recorded, not fixed, by HSP-569.",
+    "bloqueado": "Cannot be executed until unlockCondition is met (missing adapter, owner fixture, repository or service).",
+    "warning": "This registry is a proposal whose initialStatus values describe the HSP-569 run itself (including its corrective pass over the merged HSP-568 remote adapter). Declaring a contract in the CSV or in this registry is never execution."
+  },
+  "profiles": [
+    "core",
+    "embedded",
+    "grpc",
+    "web-oidc"
+  ],
+  "featureCombos": [
+    {
+      "crate": "hodei-hrn",
+      "features": "(none declared)",
+      "compiledHere": true,
+      "command": "cargo test --all-targets",
+      "result": "rc=0 (see BUDGET.md for timings)"
+    },
+    {
+      "crate": "hodei-authz",
+      "features": "local (default)",
+      "compiledHere": true,
+      "command": "cargo test -p hodei-authz",
+      "result": "rc=0"
+    },
+    {
+      "crate": "hodei-authz",
+      "features": "hvp only (--no-default-features --features hvp)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz --no-default-features --features hvp",
+      "result": "rc=0"
+    },
+    {
+      "crate": "hodei-authz",
+      "features": "local+hvp (--features hvp over defaults)",
+      "compiledHere": true,
+      "command": "cargo test -p hodei-authz --features hvp --test contract_cases",
+      "result": "rc=0 (includes the simulated grpc representative subset over RemoteAuthorizationPort; real HVP/tonic NOT_RUN, and the subset needs local for its Cedar-backed harness)"
+    },
+    {
+      "crate": "hodei-authz",
+      "features": "neither (--no-default-features)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz --no-default-features",
+      "result": "rc=0"
+    },
+    {
+      "crate": "hodei-authz-sdk",
+      "features": "default (none)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz-sdk",
+      "result": "rc=0 (4 pre-existing dead_code warnings in the SDK lib, not introduced here)"
+    },
+    {
+      "crate": "hodei-authz-sdk",
+      "features": "axum",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz-sdk --features axum",
+      "result": "rc=0 (same pre-existing warnings)"
+    },
+    {
+      "crate": "hodei-authz-sdk",
+      "features": "redis (compile only)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz-sdk --features redis",
+      "result": "rc=0 (same pre-existing warnings); Redis adapter integration tests NOT_RUN: no Redis service in this environment"
+    },
+    {
+      "crate": "hodei-authz-sdk",
+      "features": "postgres (compile only)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz-sdk --features postgres",
+      "result": "rc=0 (5 pre-existing warnings); PostgreSQL adapter integration tests NOT_RUN: no PostgreSQL service in this environment"
+    },
+    {
+      "crate": "hodei-authz-sdk",
+      "features": "full (postgres+redis+axum, compile only)",
+      "compiledHere": true,
+      "command": "cargo check -p hodei-authz-sdk --features full",
+      "result": "rc=0 (3 pre-existing warnings)"
+    },
+    {
+      "crate": "hodei-authz-axum",
+      "features": "(none declared)",
+      "compiledHere": true,
+      "command": "cargo test -p hodei-authz-axum",
+      "result": "see BUDGET.md (run as part of the HSP-569 validation)"
+    }
+  ],
+  "contracts": [
+    {
+      "id": "CTR-01",
+      "title": "Identidad de recursos",
+      "initialStatus": "probado",
+      "cases": [
+        "hrn/canonical-valid",
+        "hrn/action-is-not-resource",
+        "hrn/ambiguous-audit-origin"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Exhaustive existing vectors suite (contracts/hrn/vectors.json via crates/hodei-hrn/tests/vectors.rs) plus the three shared hrn/* cases via tests/shared_contracts.rs."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Same HRN must be validated at decode; the HSP-568 remote seam (RemoteAuthorizationPort / AuthorizationTransport, merged to origin/main in 27821a1 and published as hodei-authz 0.1.4) carries typed requests, but no tonic DTO decode validation is exercised yet (real-HVP decode NOT_RUN)."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test --all-targets"
+        ],
+        "refs": [
+          "crates/hodei-hrn/tests/vectors.rs",
+          "crates/hodei-hrn/tests/shared_contracts.rs"
+        ]
+      }
+    },
+    {
+      "id": "CTR-02",
+      "title": "Dependencias reutilizables",
+      "initialStatus": "probado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Minimal published consumer executed; no path deps between sibling repos (hodei-authz consumes published hodei-hrn)."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Feature combos compiled: hodei-authz local/hvp/local+hvp/neither; SDK default/axum/redis/postgres/full (compile only for service adapters)."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo run --manifest-path examples/published-consumer/Cargo.toml",
+          "cargo check -p hodei-authz --no-default-features --features hvp",
+          "cargo check -p hodei-authz --features hvp",
+          "cargo check -p hodei-authz --no-default-features",
+          "cargo check -p hodei-authz-sdk --features full"
+        ],
+        "refs": [
+          "examples/published-consumer (output: alice=Permit bob=Deny)",
+          "crates/hodei-authz/tests/bounded_profiles.rs::compiled_capabilities_match_the_enabled_features"
+        ]
+      }
+    },
+    {
+      "id": "CTR-03",
+      "title": "Autenticación y proveedores",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "web-oidc",
+          "status": "bloqueado",
+          "note": "No hodei-authn provider contract fixture or reference IdP in scope. The mock-authenticator slice (verify_principal) is covered indirectly by decision/* cases in core."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Land a hodei-authn provider-contract fixture plus one reference IdP (valid issuer/audience/purpose, invalid credential must not activate a weaker provider), then execute it as the web-oidc profile."
+    },
+    {
+      "id": "CTR-04",
+      "title": "Caller, sujeto y actor",
+      "initialStatus": "omitido",
+      "cases": [
+        "decision/mandatory-missing-context",
+        "transport/caller-subject-mismatch"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "omitido",
+          "note": "Only the mandatory-guarantee slice executes today (subject HRN/account binding is covered by pre-existing authorization_contract tests run in the authz suite)."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Slice executed via simulated transport: with_expected_callers admits only artifacts-api, so a foreign caller over a permitting Cedar-backed transport blocks as Indeterminate(MissingContext) (contract_cases --features hvp), while the admitted caller permits. Real mTLS workload credential plus authn caller/subject fixture NOT_RUN; the simulation does not prove mTLS binding."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/authorization_contract.rs::subject_hrn_and_account_must_agree",
+          "crates/hodei-authz/tests/contract_cases.rs (grpc simulated caller slice)"
+        ]
+      },
+      "unlockCondition": "Land the authn caller/subject fixture with a real workload (mTLS) credential distinct from the subject, then execute transport/caller-subject-mismatch over the real HVP transport; the simulated with_expected_callers slice above does not satisfy this alone."
+    },
+    {
+      "id": "CTR-05",
+      "title": "Autoridad de atributos",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Attribute resolution by owner ports (IAM/product/policies) has no fixture in scope."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Provide attribute-resolution port fixtures from IAM/product/policies owners (authorized producers only, missing mandatory guarantee yields Indeterminate) and one integrated traversal."
+    },
+    {
+      "id": "CTR-06",
+      "title": "Evaluador único y puerto async",
+      "initialStatus": "probado",
+      "cases": [
+        "decision/allow-matching",
+        "decision/role-attr-match"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Synchronous Cedar decide with no IO (Authorizer::decide) executes the decision cases."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Same cases through the async AuthorizationPort (LocalAuthorizationPort) with identical outcomes."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Slice executed: decision/allow-matching through RemoteAuthorizationPort over a simulated Cedar-backed AuthorizationTransport (Permit to RawDecision::Permit) under --features hvp. Full reuse over the real HVP/tonic transport NOT_RUN."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/contract_cases.rs"
+        ]
+      }
+    },
+    {
+      "id": "CTR-07",
+      "title": "Propiedad de políticas y asignaciones",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "One logical writer per aggregate (Policies/IAM/product) needs owner fixtures that are not in this change."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Land mutation/lifecycle contract fixtures from Policies, IAM and one product owner (single writer per aggregate, conflict or missing authority)."
+    },
+    {
+      "id": "CTR-08",
+      "title": "Publicación de revisiones",
+      "initialStatus": "omitido",
+      "cases": [
+        "decision/mandatory-missing-policy"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "omitido",
+          "note": "Only the decision-table slice executes: without a published revision the outcome is Indeterminate(missing-policy), never Permit from a draft."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases"
+        ],
+        "refs": []
+      },
+      "unlockCondition": "Add a hodei-policies persist-publish-authorize fixture with controlled data (draft grants nothing; written/published/effective revision and compatible vector declared)."
+    },
+    {
+      "id": "CTR-09",
+      "title": "Equivalencia local y remota",
+      "initialStatus": "probado",
+      "cases": [
+        "decision/allow-matching",
+        "decision/deny-no-matching",
+        "decision/deny-explicit-forbid",
+        "decision/indeterminate-missing-principal-attr",
+        "decision/mandatory-stale-dominates-permit",
+        "decision/context-attr-match",
+        "decision/context-attr-mismatch",
+        "decision/role-attr-match",
+        "transport/unknown-decision-value",
+        "transport/caller-subject-mismatch",
+        "transport/deadline-exceeded"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Exhaustive decision/* cases (all applicable, not only representative) executed through CedarAuthorizer."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Same collection through LocalAuthorizationPort; the executor asserts core and embedded outcomes are identical per case (same facts, revision and fixed clock; no free-text or latency comparison)."
+        },
+        {
+          "profile": "grpc",
+          "status": "probado",
+          "note": "Representative subset executed over a simulated Cedar-backed AuthorizationTransport against RemoteAuthorizationPort (--features hvp): allow-matching to Permit, deny-no-matching and explicit-forbid to Deny, stale-facts dominating a remote Permit via with_guarantees + GuaranteeContext (facts_at expired against the fixed clock 1700000000), plus RawDecision::Unknown(42) to Indeterminate(UnrecognizedDecision), typed TransportError::DeadlineExceeded, and foreign-caller MissingContext. Exception: decision/indeterminate-missing-principal-attr stays blocked because RawDecision (HSP-568 published API) has no Indeterminate variant, so its EvaluationError cause cannot travel faithfully and RawDecision is not extended here. Real HVP/tonic transport NOT_RUN: probado covers the simulated subset only."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/contract_cases.rs",
+          "crates/hodei-authz/src/remote.rs::RemoteAuthorizationPort"
+        ]
+      }
+    },
+    {
+      "id": "CTR-10",
+      "title": "Resultados y errores",
+      "initialStatus": "probado",
+      "cases": [
+        "decision/allow-matching",
+        "decision/deny-no-matching",
+        "decision/deny-explicit-forbid",
+        "decision/indeterminate-missing-principal-attr",
+        "decision/indeterminate-mapping",
+        "decision/mandatory-stale-dominates-permit",
+        "decision/mandatory-revoked-dominates-deny",
+        "decision/mandatory-missing-context",
+        "decision/mandatory-missing-policy",
+        "decision/context-attr-mismatch"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Allow/Deny/Indeterminate table and mandatory-guarantee dominance executed; only Permit allows access."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Same table through the async port."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Slice executed over the simulated transport (--features hvp): Permit and both Deny reasons, UnrecognizedDecision (Unknown(42)), MissingContext (foreign caller) and StaleFacts (guarantees) dominate as in core. EvaluationError fidelity is blocked by the RawDecision Indeterminate gap; Revoked/MissingPolicy over grpc and the real HVP transport NOT_RUN."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/src/decision.rs::apply_mandatory_guarantees"
+        ]
+      }
+    },
+    {
+      "id": "CTR-11",
+      "title": "Frescura, caché y revocación",
+      "initialStatus": "omitido",
+      "cases": [
+        "freshness/bounded-at-limit",
+        "freshness/bounded-over-limit",
+        "freshness/authoritative-current",
+        "freshness/authoritative-stale",
+        "freshness/future-issued",
+        "decision/mandatory-stale-dominates-permit",
+        "decision/mandatory-revoked-dominates-deny"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "omitido",
+          "note": "Freshness bound executed at the fixed clock (at-limit fresh, over-limit stale, future-issued not fresh); stale/revoked mandatory dominance is fabricated by the executor (injected mandatoryFailures in core, fabricated GuaranteeContext behind the simulated grpc transport). No real IAM/policy cache, TTL or revocation source is exercised, so this CTR is omitido, not probado: what ran is the pure bound and the dominance wiring only."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/src/vocabulary.rs::FreshnessPolicy::is_fresh"
+        ]
+      },
+      "unlockCondition": "Exercise a real revocation/cache source from its owner (IAM session/grant revocation and IAM/policy cache TTL at the fixed clock, including a revoked-after-issue traversal), then re-evaluate probado."
+    },
+    {
+      "id": "CTR-12",
+      "title": "Idempotencia de mutaciones",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Needs the aggregate owner's storage contract and a controlled lost-response fixture."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Provide a storage/idempotency fixture from an aggregate owner (expected revision + caller/account/content-bound key; timeout after commit returns the same result without duplicating grants or extending expiry)."
+    },
+    {
+      "id": "CTR-13",
+      "title": "LoginSession y RoleSession",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "web-oidc",
+          "status": "bloqueado",
+          "note": "Authn owns login, IAM the temporary grant; neither fixture is in scope. Controlled-clock lifecycle cannot run without them."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Land authn LoginSession and IAM RoleSession lifecycle fixtures driven by the collection fixed clock (bounded revocable grant; evidence and effective principal preserved)."
+    },
+    {
+      "id": "CTR-14",
+      "title": "Confianza, boundaries y PassRole",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Boundary-only-reduces composition is partially expressed by the mandatory-guarantee table (CTR-10), but assume/assign/use-role are distinct IAM/Authz authorizations with no wiring fixture here."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Add a shared-composition wiring fixture from one consumer (tables plus wiring: denying any of assume, assign or use role denies or indeterminates as appropriate)."
+    },
+    {
+      "id": "CTR-15",
+      "title": "Delegación OBO",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "grpc",
+          "status": "bloqueado",
+          "note": "Conditioned contract: selected business case (PROP-I-10) not yet chosen in this scope."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Select the OBO business case and provide its fixture (actor, subject, grant and audience explicit; no authority widening, no impersonation degradation)."
+    },
+    {
+      "id": "CTR-16",
+      "title": "Plazos y reintentos",
+      "initialStatus": "omitido",
+      "cases": [
+        "transport/deadline-exceeded"
+      ],
+      "profiles": [
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Slice executed: typed TransportError::DeadlineExceeded over the simulated transport maps to Indeterminate(Other) with no access and no fallback (contract_cases --features hvp). Real tonic deadline enforcement, cancellation and per-method retry NOT_RUN."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/contract_cases.rs (simulated deadline slice)"
+        ]
+      },
+      "unlockCondition": "Execute transport/deadline-exceeded over the real HVP tonic transport with controlled time (per-method deadline, cancellation, bounded retry inside budget, no unlimited waits); the typed-error simulation above does not prove wire deadline behaviour."
+    },
+    {
+      "id": "CTR-17",
+      "title": "Aplicación del permiso al negocio",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "embedded",
+          "status": "bloqueado",
+          "note": "Validating account/HRN/generation/action/revision at write time needs a product consumer fixture with a controlled concurrent change."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Provide one product use-case fixture (permission revalidated at write; relevant change forces re-evaluation; conflict without unauthorized write)."
+    },
+    {
+      "id": "CTR-18",
+      "title": "Auditoría y resultado real",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Atomic change+outbox and delivery with event_id/decision_id deduplication need Audit Trail/product fixtures."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Land a persistence/delivery contract fixture (bounded queue, declared adapter capability, alarm/block when mandatory audit cannot persist)."
+    },
+    {
+      "id": "CTR-19",
+      "title": "Secretos y datos sensibles",
+      "initialStatus": "omitido",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "omitido",
+          "note": "Debug redaction is already covered by a pre-existing test executed with the authz suite; the collection harness does not execute it and no profile log/message check runs here."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz"
+        ],
+        "refs": [
+          "crates/hodei-authz/tests/authorization_contract.rs::credentials_are_redacted_in_debug"
+        ]
+      },
+      "unlockCondition": "Add a profile log/record check fixture (no credentials in messages or headers, minimal events, no bodies captured by default in the facade) and execute it per profile."
+    },
+    {
+      "id": "CTR-20",
+      "title": "Composición por capacidades",
+      "initialStatus": "probado",
+      "cases": [
+        "config/embedded-valid",
+        "config/remote-valid",
+        "config/projection-valid",
+        "config/embedded-central-rejected",
+        "config/remote-local-rejected",
+        "config/projection-local-rejected",
+        "config/projection-unbounded-rejected"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Builder/config validation executes all valid and contradictory combinations; startup capability validation covered by bounded_profiles under each feature combo."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Embedded builder profile is the in-process composition exercised by the executor."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Remote composition slice executed over the simulated transport (RemoteAuthorizationPort with guarantees, --features hvp, counted under CTR-09); the SDK remote builder over the real HVP transport remains omitido."
+        },
+        {
+          "profile": "web-oidc",
+          "status": "omitido",
+          "note": "Same configuration contract; no OIDC runtime fixture here."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "cargo test -p hodei-authz --features hvp bounded_profiles",
+          "cargo check -p hodei-authz --no-default-features --features hvp",
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/src/config.rs::SecurityConfig::validate",
+          "crates/hodei-authz/src/config.rs::SecurityConfig::validate_binary_capabilities"
+        ]
+      }
+    },
+    {
+      "id": "CTR-21",
+      "title": "Compatibilidad de contratos",
+      "initialStatus": "omitido",
+      "cases": [
+        "config/future-version-rejected",
+        "hrn/action-is-not-resource",
+        "transport/unknown-decision-value"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "omitido",
+          "note": "Executed slices: unknown configuration schema version rejected whole, actions never parse as resources, outcome enum is closed and fail-closed. Proto fixtures and version-negotiation consumers are not executed."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "cargo test --all-targets",
+          "cargo test -p hodei-authz --features hvp --test contract_cases"
+        ],
+        "refs": [
+          "crates/hodei-authz/src/config.rs::CONFIG_SCHEMA_VERSION"
+        ]
+      },
+      "unlockCondition": "Add version fixtures and supported-consumer checks (proto canonical with reserved tags; UNSPECIFIED or unknown critical result never permits) over the real HVP transport. The Unknown(42) to UnrecognizedDecision mapping is executed under CTR-09 via simulation; EvaluationError fidelity over grpc stays blocked by the RawDecision Indeterminate gap (HSP-568 published API, not extended here)."
+    },
+    {
+      "id": "CTR-22",
+      "title": "Bootstrap y administración propia",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Initial explicit auditable identity and HVP self-authorization without recursive RPC need a composition fixture."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Provide an initialization/transition traversal fixture (admin blocked with visible cause when policies are absent; never open-by-default)."
+    },
+    {
+      "id": "CTR-23",
+      "title": "Migración y reversión",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Historical formats are preserved by the HRN migration contract (CTR-01), but writer transfer/rollback per store needs data-owner fixtures."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Add a migration contract over a controlled dataset per data owner (no permanent dual-write; rollback preserves newer writes; pause-and-repair on failure)."
+    },
+    {
+      "id": "CTR-24",
+      "title": "Regresiones y coste de pruebas",
+      "initialStatus": "fallido",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "fallido",
+          "note": "Pre-existing failures recorded, not fixed by HSP-569: 8 tests in hodei-artifacts handlers::metrics::snapshot_pull_tests fail on clean base f4a3af9 (5 passed, 8 failed). Bearer/CLI, OCI, publisher and promotion regression suites were NOT_RUN in this change beyond that module contrast; budget/timings are measured in BUDGET.md. Also pre-existing on the same base: the authz clippy gate fails in vocabulary_contract.rs:505 (proven identical without HSP-569 files; the new executor file passes clippy -D warnings on its own)."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test --lib handlers::metrics::snapshot_pull_tests  (clean checkout of hodei-artifacts at f4a3af9; result: 5 passed, 8 failed, rc=101)",
+          "cargo clippy -p hodei-authz -p hodei-authz-axum --all-targets --no-deps -- -D warnings  (rc=101 on origin/main b242fd7, pre-existing: crates/hodei-authz/tests/vocabulary_contract.rs:505 needless borrow; identical with and without the HSP-569 executor, whose own file passes clippy -D warnings)"
+        ],
+        "refs": [
+          "hodei-artifacts src/handlers/metrics.rs::snapshot_pull_tests",
+          "contracts/shared/BUDGET.md"
+        ]
+      },
+      "unlockCondition": "Fix the 8 snapshot_pull_tests failures in hodei-artifacts (separate task; explicitly out of HSP-569 scope) and re-run the affected regression selection (bearer/CLI, OCI, publishers, promotion) green."
+    },
+    {
+      "id": "CTR-25",
+      "title": "Configuración común y capacidades",
+      "initialStatus": "probado",
+      "cases": [
+        "config/embedded-valid",
+        "config/remote-valid",
+        "config/projection-valid",
+        "config/embedded-central-rejected",
+        "config/remote-local-rejected",
+        "config/projection-local-rejected",
+        "config/projection-unbounded-rejected",
+        "config/future-version-rejected"
+      ],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "probado",
+          "note": "Same invariants validated by builder/config in code; precedence defaults<file<env<override is declared by CONFIG_PRECEDENCE."
+        },
+        {
+          "profile": "embedded",
+          "status": "probado",
+          "note": "Helm fast validation executed against the existing hodei-artifacts chart (lint 0, profile renders, invalid-* fixtures rejected); not duplicated here."
+        },
+        {
+          "profile": "grpc",
+          "status": "omitido",
+          "note": "Values/CRD representing the same invariants need the HVP chart/CRD, which do not exist yet."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "cargo test -p hodei-authz --test contract_cases",
+          "helm lint ../hodei-artifacts/charts/hodei-artifacts --set graph.credentials.existingSecret=hodei-dgraph-credentials --set graph.tls.caConfigMap=hodei-dgraph-ca --set graph.endpoint=alpha.example.invalid:9080",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-nano.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-lean.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-balanced.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-external.yaml",
+          "for f in ../hodei-artifacts/charts/hodei-artifacts/fixtures/invalid-*.yaml; do helm template t ../hodei-artifacts/charts/hodei-artifacts -f \"$f\" >/dev/null 2>&1 && { echo \"UNEXPECTED OK: $f\"; exit 1; }; done; echo \"all invalid fixtures rejected\""
+        ],
+        "refs": [
+          "hodei-artifacts charts/hodei-artifacts/fixtures/invalid-*.yaml (15 fixtures)",
+          "hodei-artifacts scripts/test-helm-chart.sh"
+        ]
+      }
+    },
+    {
+      "id": "CTR-26",
+      "title": "Charts por proceso y modalidad",
+      "initialStatus": "omitido",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "embedded",
+          "status": "omitido",
+          "note": "Existing consumer chart renders executed (nano/lean/balanced/external profiles). No HVP chart exists yet, so per-process charts and modality rejection at render/startup are only partially demonstrated."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-nano.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-lean.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-balanced.yaml",
+          "helm template t ../hodei-artifacts/charts/hodei-artifacts -f ../hodei-artifacts/charts/hodei-artifacts/fixtures/profile-external.yaml"
+        ],
+        "refs": [
+          "hodei-artifacts charts/hodei-artifacts/"
+        ]
+      },
+      "unlockCondition": "Land the HVP chart (and external references) so declared options map to binaries/adapters (graph.endpoint is not a PDP), then execute one representative startup per modality."
+    },
+    {
+      "id": "CTR-27",
+      "title": "Gestor único de recursos",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "grpc",
+          "status": "bloqueado",
+          "note": "Single resource manager (Helm/GitOps or operator) needs an ownership inventory; no operator exists in scope."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Provide the ownership inventory for the chosen manager (exclusive release/children ownership, explicit idempotent adoption/bootstrap) and, when an operator exists, one reconciliation check."
+    },
+    {
+      "id": "CTR-28",
+      "title": "Estado y escalado por perfil",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "embedded",
+          "status": "bloqueado",
+          "note": "Scaling/state claims (SQLite single-writer, HA only with supported shared backend) need the selected backend concurrency/rollout fixture."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Execute the concurrency/rollout contract of the selected backend (replicas/PDB/PVC alone never prove HA; independent SQLite stores under one endpoint rejected)."
+    },
+    {
+      "id": "CTR-29",
+      "title": "Secrets, red y probes",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "grpc",
+          "status": "bloqueado",
+          "note": "Rotation/health contract and limited cluster traversal are declared NOT_RUN; no cluster was deployed by HSP-569."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Run one limited cluster traversal for secret rotation/reload and probe behaviour (liveness independent of remote IdP/HVP health; external Secret does not imply automatic rotation)."
+    },
+    {
+      "id": "CTR-30",
+      "title": "Upgrades, migraciones y CRDs",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "grpc",
+          "status": "bloqueado",
+          "note": "Versioned migrator with exclusion and Helm-vs-data rollback separation need the store owner and deployment manager fixtures."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Execute a compatible upgrade plus rejection of an incompatible reversal (Helm rollback never reverts data; no writer migration per replica; CRDs with their own lifecycle)."
+    },
+    {
+      "id": "CTR-31",
+      "title": "Backup, restore y eliminación",
+      "initialStatus": "bloqueado",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "core",
+          "status": "bloqueado",
+          "note": "Representative restore with new generation and reconciliation is declared NOT_RUN; no backup/restore was executed."
+        }
+      ],
+      "evidence": {
+        "commands": [],
+        "refs": []
+      },
+      "unlockCondition": "Execute one representative restore (revision manifest, RPO/RTO and retention per profile; no permissive reopening from stale data) and the deletion/retention policy check."
+    },
+    {
+      "id": "CTR-32",
+      "title": "Pruebas de despliegue económicas",
+      "initialStatus": "omitido",
+      "cases": [],
+      "profiles": [
+        {
+          "profile": "embedded",
+          "status": "omitido",
+          "note": "Fast validation executed: helm lint, 4 profile renders and 15/15 invalid fixtures rejected in seconds (see BUDGET.md). Server-side validation and representative cluster lifecycle were NOT_RUN by design."
+        }
+      ],
+      "evidence": {
+        "commands": [
+          "helm lint ../hodei-artifacts/charts/hodei-artifacts --set graph.credentials.existingSecret=hodei-dgraph-credentials --set graph.tls.caConfigMap=hodei-dgraph-ca --set graph.endpoint=alpha.example.invalid:9080",
+          "for f in ../hodei-artifacts/charts/hodei-artifacts/fixtures/invalid-*.yaml; do helm template t ../hodei-artifacts/charts/hodei-artifacts -f \"$f\" >/dev/null 2>&1 && { echo \"UNEXPECTED OK: $f\"; exit 1; }; done; echo \"all invalid fixtures rejected\""
+        ],
+        "refs": [
+          "hodei-artifacts charts/hodei-artifacts/fixtures/",
+          "contracts/shared/BUDGET.md"
+        ]
+      },
+      "unlockCondition": "Reserve cluster runs for representative install/upgrade/restore only, and record server-side validation results; never multiply Cedar tests per topology/IdP/database/UI."
+    }
+  ]
+}

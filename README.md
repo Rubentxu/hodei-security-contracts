@@ -12,6 +12,7 @@ Contratos de seguridad Hodei: HRN canónico, gramática, vectores de compatibili
 | [`language/security-glossary.md`](language/security-glossary.md) | Vocabulario compartido entre repositorios |
 | [`crates/hodei-hrn`](crates/hodei-hrn) | Implementación de referencia del contrato (sin IO, sin Cedar, sin Tokio) |
 | [`crates/hodei-hrn/MIGRATION.md`](crates/hodei-hrn/MIGRATION.md) | Ruptura y compatibilidad 0.1 → 0.2 |
+| [`contracts/shared/`](contracts/shared/) | Colección compartida de contratos CTR-01..32, perfiles core/embedded/grpc/web-oidc, registro de ejecución y presupuesto medido (HSP-569) |
 
 ## Verificación
 
