@@ -6,7 +6,7 @@
 //! original string preserved.
 
 use hodei_hrn::{
-    AdaptationError, CONTRACT_VERSION, Hrn, HistoricalHrn, MigrationClass, Origin, classify,
+    AdaptationError, CONTRACT_VERSION, HistoricalHrn, Hrn, MigrationClass, Origin, classify,
 };
 
 fn historical(origin: Origin, original: &str) -> HistoricalHrn {
