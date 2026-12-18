@@ -68,7 +68,11 @@ consumidor o el otro extremo para justificar construir algo nuevo aquí.
   único consumidor cableado registra un solo proveedor:
   `ProviderRegistry::new(vec![provider], …)` en
   `hodei-artifacts/src/login.rs:216-217`, y el chart declara un único bloque
-  `security.authentication` con `provider: oidc` (singular).
+  `security.authentication` con `provider: ""` por defecto
+  (`charts/hodei-artifacts/values.yaml:416-417`); el único valor soportado
+  es `oidc`, exigido por la plantilla
+  (`charts/hodei-artifacts/templates/deployment.yaml:241-242`) y repetido en
+  la validación del binario (`src/config.rs:3654-3656`).
 - **Veredicto: diferir la activación.** Un segundo IdP sería sobre todo
   configuración y cableado en el composition root, no librería nueva; pero
   ningún despliegue presente lo declara, así que no hay incremento que
@@ -193,8 +197,10 @@ consumidor o el otro extremo para justificar construir algo nuevo aquí.
   `Indeterminate` bloqueante y «no fallback to a local or stale decision»
   (`hodei-artifacts/src/effective_authorization.rs:23-29`). Pero no hay
   servidor HVP ni transporte tonic cableado: las únicas implementaciones de
-  `AuthorizationTransport` en artifacts son dobles de test
-  (`effective_authorization.rs:600-628`) y el arranque se niega en modo grpc
+  `AuthorizationTransport` en artifacts son simuladas —los dobles de test
+  (`effective_authorization.rs:600-628`) y `CedarTransport` en
+  `tests/hsp572_iam_admin_it.rs:318-341`, también simulado y con el
+  transporte real declarado `NOT_RUN`— y el arranque se niega en modo grpc
   (§4a). `git grep -E "tonic::transport::Server"` en `hodei-authz`
   `origin/main` devuelve cero líneas; el único `serve` es el ejemplo Axum.
   El HVP como servicio vive fuera de estos tres repos (anexo de despliegue
@@ -230,7 +236,13 @@ consumidor o el otro extremo para justificar construir algo nuevo aquí.
   y ejercidos (AC#3); nunca como fallback.
 - **Garantía necesaria si se hiciera:** cota positiva declarada; fuera de
   cota, `Indeterminate(StaleFacts)`, y las revocaciones recibidas bloquean a
-  cualquier edad (`hodei-authz/AUTHORIZATION.md:149`); la proyección nunca se
+  cualquier edad. Esa semántica de partición ya existe como vocabulario y es
+  la base de esta condición: `DisconnectedProjection` solo acepta el margen
+  declarado y no puede prometer revocaciones no recibidas
+  (`crates/hodei-authz/src/vocabulary.rs:360-363`), y fuera de la cota el
+  resultado es `Indeterminate(StaleFacts)` y ante una revocación
+  `Indeterminate(Revoked)` a cualquier edad
+  (`crates/hodei-authz/AUTHORIZATION.md:147-149`); la proyección nunca se
   vuelve escritora (CTR-23).
 
 ### 2.9 Alta disponibilidad
@@ -329,8 +341,12 @@ declara un único dueño escritor por perfil (`config.rs:48-56`) y un
 (`config.rs:281-286`). Del lado de consumo, el puerto remoto aplica plazo y
 mapea fallos a `Indeterminate` sin consultar al motor local
 (`effective_authorization.rs:23-26`), y los atributos solo pueden venir de
-productores autorizados: el ciclo HVP–IAM–HVP está prohibido por contrato
-(CTR-05), hoy sin fixture y sin implementación que lo viole. A modo de
+productores autorizados. Que no exista hoy un ciclo HVP–IAM–HVP no está
+demostrado end-to-end: es una precondición exigible —el ciclo está prohibido
+por contrato (CTR-05 `bloqueado`, sin fixture de resolución por puertos de
+dueño) y el servidor HVP futuro depende además del transporte real `NOT_RUN`
+(§2.7)—, sobre la base sólida verificada de un solo escritor y sin fallback
+en el puerto. A modo de
 agregado distinto, el CAS de artifacts mantiene su guarda de un escritor
 (`templates/_storage.tpl:164`): la seguridad remota no la levanta
 (`templates/deployment.yaml:193`).
@@ -358,6 +374,10 @@ sin tocar el checkout de artifacts, con `helm v4.3.3`:
   `invalid-authz-snapshot.yaml` (error de schema en
   `/security/authorization/mode`).
 - El render `nano` contiene un `Deployment`, sin HPA y sin CRDs.
+
+Deriva de conteo anotada, sin corregir el registro: el conteo actual de
+fixtures `invalid-*.yaml` en `origin/main` es 22, mientras el README de
+`contracts/shared` y la referencia de CTR-25 en `registry.json` aún dicen 15.
 
 El chart despliega el producto sin ningún operador Hodei (AC#6, primera
 mitad). El operador seguiría siendo opcional y condicionado (§2.10).
@@ -394,8 +414,8 @@ que ejecutarse si uno de estos candidatos se reabriera:
 | --- | --- | --- |
 | CTR-05 Autoridad de atributos | `bloqueado` | SCIM, federación y segundo almacén serían productores nuevos; sin consumidor no hay fixture de resolución por puertos de dueño que ejecutar. Desbloqueo intacto: fixtures IAM/producto/policies + recorrido integrado. |
 | CTR-11 Frescura, caché y revocación | `omitido` (`core` probado en su alcance) | Sin proyección ni caché nueva, la frescura acotada sigue siendo el recorrido pendiente al introducirla. Desbloqueo intacto: traversal TTL con caché al reloj fijo. |
-| CTR-20 Composición por capacidades | `probado` en `core`/`embedded`; `omitido` en `grpc`/`web-oidc` | El vocabulario acepta los tres perfiles (incluida la proyección) solo como configuración; ningún runtime nuevo los sirve (§2.7, §2.8). Ejecutado además en (d): el chart rechaza combinaciones contradictorias antes del rollout. |
-| CTR-21 Compatibilidad de contratos | `omitido` | Ningún candidato presente introduce versión ni proto nuevos; `UNSPECIFIED` o resultado desconocido sigue sin poder permitir. Desbloqueo intacto: fixtures de versión sobre transporte real. |
+| CTR-20 Composición por capacidades | `probado` en `core`/`embedded`; `omitido` en `grpc`/`web-oidc` | El vocabulario acepta los tres perfiles (incluida la proyección) solo como configuración; ningún runtime nuevo los sirve (§2.7, §2.8). La evidencia registrada de CTR-20 es solo cargo; la fase Helm de (d) es evidencia de CTR-25 (§5.1), no de este contrato: el chart rechaza combinaciones contradictorias antes del rollout. |
+| CTR-21 Compatibilidad de contratos | `omitido` | Ningún candidato presente introduce versión ni proto nuevos; `UNSPECIFIED` o resultado desconocido sigue sin poder permitir, y la fidelidad `EvaluationError` sobre gRPC sigue bloqueada por el gap `RawDecision::Indeterminate` que el `unlockCondition` vigente declara (API publicada de HSP-568, no extendida aquí). Desbloqueo intacto: fixtures de versión sobre transporte real. |
 | CTR-23 Migración y reversión | `bloqueado` | No hay transferencia de escritor ni segundo almacén que migrar (§2.2). Desbloqueo intacto: contrato de migración por dueño sobre conjunto controlado, sin dual-write permanente. |
 
 ### 5.1 Registro CTR: sin cambios, y por qué
@@ -403,7 +423,8 @@ que ejecutarse si uno de estos candidatos se reabriera:
 El registro `contracts/shared/registry.json` (y su copia sincronizada en
 `crates/hodei-hrn/tests/fixtures/shared/`) **no se modifica**: la evidencia
 de HSP-576 no mueve ningún estado (nada nuevo se ejecutó contra CTR-05, 11,
-20, 21 o 23 más allá de la fase rápida Helm ya citada por CTR-20/CTR-25) ni
+20, 21 o 23 más allá de la fase rápida Helm ya citada por CTR-25 —la
+evidencia registrada de CTR-20 es solo cargo—) ni
 precisa ningún desbloqueo más allá de lo ya declarado. Marcar algo `probado`
 sin ejecución violaría la semántica del propio registro («partial coverage is
 never presented as full execution», `registry.json` →
