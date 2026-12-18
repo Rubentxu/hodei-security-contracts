@@ -156,6 +156,8 @@ La matriz completa está en [`migration-matrix.md`](migration-matrix.md). Regla 
 
 `Hrn::parse` es **solo sintáctico**: no conoce el origen y, por tanto, acepta como literales cadenas que pueden ser ambiguas (por ejemplo, Audit Trail con tenant y región intercambiados). Quien lee datos persistidos DEBE usar `hodei_hrn::classify(origin, input)`, que devuelve `HrnError::AmbiguousOrigin` para Authz v1, Audit Trail y origen desconocido. El tipo `Hrn` **no conserva el string original**: la persistencia debe guardar el raw y su origen por separado hasta completar la migración explícita.
 
+La conversión histórica, cuando un servicio la decide explícitamente, DEBE hacerse con el adaptador `HistoricalHrn`/`AdaptedHrn`: conserva la cadena original y su `Origin` junto al HRN canónico, solo convierte cuando el layout de origen hace la conversión determinista y rechaza el resto sin perder el original. En concreto: Audit Trail intercambia `tenant` y `region` de vuelta, pero rechaza `global` en la posición de región (Audit Trail lo serializa para «sin región»: convertirlo a la región literal `global` o a la vacía es una decisión del servicio, no una conversión). Authz v1 y el origen desconocido se rechazan siempre: nada prueba que `tenant` sea la cuenta. `classify` sigue siendo la puerta conservadora de lectura; el adaptador es el paso explícito y auditable que va detrás de esa puerta.
+
 ## 9. Errores
 
 El parser distingue, como mínimo:

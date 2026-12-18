@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2 — Adaptador histórico explícito
+
+- Nuevo `HistoricalHrn`/`AdaptedHrn`: conversión histórica que preserva la
+  cadena original y el origen, convierte Audit Trail (tenant/región
+  intercambiados) solo cuando el resultado valida como canónico y rechaza
+  las conversiones ambiguas (`global` como región en Audit Trail, Authz v1,
+  origen desconocido, Artifacts v1 con región).
+- Nuevo `CONTRACT_VERSION` (`hrn:v2`) para registrar la versión del contrato
+  junto a los datos persistidos. Sin cambios en el parser ni en `classify`.
+
 ## 0.2.1 — Explicit legacy migration context
 
 - **Breaking:** `TryFrom<LegacyHrnFields> for Hrn` is removed. Use
