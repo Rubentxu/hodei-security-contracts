@@ -49,3 +49,8 @@ Esta matriz decide qué hacer con las cadenas HRN que ya existen. No se reescrib
 ## Consecuencia para la publicación
 
 `hodei-hrn` 0.2.1 implementa este contrato. El crate 0.1.0 de `hodei-authz` usaba `tenant_id` en la posición de cuenta y no validaba; su sustitución requiere un adapter y pruebas sobre fixtures, no un reemplazo masivo. Los datos persistidos se conservan hasta demostrar equivalencia.
+
+
+## Adaptador histórico explícito
+
+`HistoricalHrn::adapt()` implementa las filas 9 y 10 sin reescribir datos: devuelve un `AdaptedHrn` con la cadena original, el origen y el HRN canónico. Para Audit Trail intercambia los campos tercero y cuarto (tenant/región) y revalida el resultado como canónico; si la región de origen es `global` (fila 10) rechaza la conversión por ambigua, y si el layout intercambiado no valida como canónico lo rechaza como inválido. Para Authz v1 y origen desconocido rechaza siempre, igual que `classify`. La cadena original se conserva en todos los resultados, también en los rechazos.

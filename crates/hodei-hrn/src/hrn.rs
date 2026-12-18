@@ -8,6 +8,13 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{HrnError, escape_value};
 
+/// Identifier of the HRN contract implemented by this crate (`hrn:v2`).
+///
+/// It is a contract version, distinct from the crate's SemVer: consumers
+/// that persist or exchange HRNs should record it alongside the data so a
+/// future contract can be negotiated instead of guessed.
+pub const CONTRACT_VERSION: &str = "hrn:v2";
+
 /// Maximum accepted HRN length, in bytes.
 ///
 /// It is the exact sum of the per-field limits plus the prefix and separators:
