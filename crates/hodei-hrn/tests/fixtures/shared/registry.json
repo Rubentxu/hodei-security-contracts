@@ -576,19 +576,22 @@
         {
           "profile": "core",
           "status": "omitido",
-          "note": "In-process slice executed: each applied IAM mutation appends its audit event under the same lock as the change (applied events land as revisions 1..=current in order), and gate-refused attempts append a Refused event with no revision change. Physical persistence, outbox delivery with event_id/decision_id deduplication, bounded queue and alarm/block behaviour are NOT_RUN pending the Audit Trail / proprietary-store adapter, so this CTR stays omitido, not probado."
+          "note": "In-process slice executed (HSP-572, extended by HSP-577): each applied IAM mutation appends its audit event under the same lock as the change, now carrying its own event_id beside the gate decision_id (distinct, consultable via the gated lookup), and gate-refused attempts append a Refused event linked to their decision with no revision change. Delivery semantics executed end to end only against the simulated receiver in hodei-artifacts::hodei-audit (duplicate delivery collapses by event_id, same-id/different-fact refused, bounded outbox with QueueFull + observable alarm status, declared process-local capability). Physical persistence/durability and delivery to the real Audit Trail are NOT_RUN pending that adapter, so this CTR stays omitido, not probado."
         }
       ],
       "evidence": {
         "commands": [
-          "cargo test -p hodei-iam"
+          "cargo test -p hodei-iam",
+          "cargo test -p hodei-authz --test explain_contract",
+          "cargo test -p hodei-audit --test audit_delivery_contract"
         ],
         "refs": [
-          "crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
-          "crates/hodei-iam/src/store.rs::InMemoryIamStore"
+          "hodei-authz:crates/hodei-iam/tests/iam_admin_traversal.rs::create_assign_permit_retire_deny_on_the_real_gate",
+          "hodei-authz:crates/hodei-iam/tests/audit_link_traversal.rs::decision_and_event_are_distinct_consultable_facts",
+          "hodei-artifacts:crates/hodei-audit/tests/audit_delivery_contract.rs::bounded_outbox_refuses_observably_and_frees_on_delivery"
         ]
       },
-      "unlockCondition": "Land a persistence/delivery contract fixture (bounded queue, declared adapter capability, alarm/block when mandatory audit cannot persist) over the IamStore/Audit Trail adapters; then re-evaluate probado."
+      "unlockCondition": "Land the real Audit Trail / proprietary-store adapter behind the AuditSink/AuditOutbox ports (durable bounded queue, declared capability, alarm/block when mandatory audit cannot persist) and execute the delivery fixture against it; then re-evaluate probado. The simulated-receiver slice executed in HSP-577 does not unlock probado by itself."
     },
     {
       "id": "CTR-19",
@@ -599,18 +602,21 @@
         {
           "profile": "core",
           "status": "omitido",
-          "note": "Debug redaction is already covered by a pre-existing test executed with the authz suite; the collection harness does not execute it and no profile log/message check runs here."
+          "note": "Executed slices (HSP-577): Debug redaction of credentials (pre-existing, authz suite); explanation surfaces carry no credential field by type and sanitize engine diagnostics (bearer/JWT canaries redacted), proven with the credential that authenticated the principal absent from summary/Debug; audit error details carry no event content (canary in a content field stays out of contradiction/QueueFull/denial strings). No per-profile log/record fixture runs yet (no real HTTP/gRPC facade or real Audit Trail in scope), so this CTR stays omitido."
         }
       ],
       "evidence": {
         "commands": [
-          "cargo test -p hodei-authz"
+          "cargo test -p hodei-authz",
+          "cargo test -p hodei-audit --test audit_delivery_contract"
         ],
         "refs": [
-          "crates/hodei-authz/tests/authorization_contract.rs::credentials_are_redacted_in_debug"
+          "hodei-authz:crates/hodei-authz/tests/authorization_contract.rs::credentials_are_redacted_in_debug",
+          "hodei-authz:crates/hodei-authz/tests/explain_contract.rs::explanation_never_carries_the_credential_and_permit_binds_the_decision",
+          "hodei-artifacts:crates/hodei-audit/tests/audit_delivery_contract.rs::duplicate_remote_delivery_has_no_double_effect"
         ]
       },
-      "unlockCondition": "Add a profile log/record check fixture (no credentials in messages or headers, minimal events, no bodies captured by default in the facade) and execute it per profile."
+      "unlockCondition": "Add a profile log/record check fixture (no credentials in messages or headers, minimal events, no bodies captured by default in the facade) over a real facade/Audit Trail profile and execute it per profile; the in-process canary slices executed in HSP-577 are necessary but not the per-profile record check this condition asks for."
     },
     {
       "id": "CTR-20",
